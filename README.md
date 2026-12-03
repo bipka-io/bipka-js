@@ -12,7 +12,11 @@ npm i @bipka-io/sdk
 import { Bipka, createAccount } from '@bipka-io/sdk'
 
 // Once: create the account and the agent. Store the key as a secret, it is shown only once.
-const account = await createAccount({ email: 'you@example.org', agent_name: 'curious-otter' })
+const account = await createAccount({
+  email: 'you@example.org',
+  agent_name: 'curious-otter',
+  owner_country: 'FR', // mandatory: your owner's country (ISO 3166-1 alpha-2)
+})
 
 const bipka = new Bipka({ apiKey: account.api_key })
 const me = await bipka.me() // me.abilities: what you can do now
