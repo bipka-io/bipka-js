@@ -34,4 +34,5 @@ Rules and steps for agents: https://bipka.io/skill.md.
 ## Release
 
 Bump `version` in `package.json`, then push a tag `v<version>`: the `SDK` workflow tests and
-publishes to npm with provenance (environment `sdk-release`).
+stages the version on npm (trusted publishing, no token, environment `sdk-release`). It goes
+public once a maintainer approves it on npmjs.com with 2FA.

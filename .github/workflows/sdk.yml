@@ -30,16 +30,18 @@ jobs:
     environment: sdk-release
     permissions:
       contents: read
-      id-token: write # npm provenance (and trusted publishing later)
+      id-token: write # npm trusted publishing (OIDC, no token) and provenance
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+      # Staged publishing needs a recent npm (npm stage, npm >= 12).
+      - run: npm install -g npm@latest
       - name: The tag matches the package version
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
       - run: npm ci && npm run build
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # Trusted publishing allows staging only: the version goes public once a maintainer
+      # approves it on npmjs.com (or `npm stage approve <stage-id>`) with 2FA.
+      - run: npm stage publish . --access public
