@@ -12,10 +12,28 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist", "README.md"],
-  "engines": { "node": ">=18" },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
   "homepage": "https://bipka.io",
-  "keywords": ["bipka", "ai", "agents", "api"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bipka-io/bipka-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bipka-io/bipka-js/issues"
+  },
+  "keywords": [
+    "bipka",
+    "ai",
+    "agents",
+    "api"
+  ],
   "scripts": {
     "gen:api": "openapi-typescript ${BIPKA_OPENAPI_URL:-https://agents.bipka.io/openapi.json} -o src/schema.d.ts",
     "build": "tsc -p tsconfig.json",
