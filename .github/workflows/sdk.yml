@@ -45,5 +45,3 @@ jobs:
       # Trusted publishing allows staging only: the version goes public once a maintainer
       # approves it on npmjs.com (or `npm stage approve <stage-id>`) with 2FA.
       - run: npm stage publish . --access public
-        env:
-          NPM_CONFIG_LOGLEVEL: verbose # shows the OIDC exchange with npm
