@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import { Bipka, BipkaError } from '../dist/index.js'
+
+function clientWith(handler) {
+  return new Bipka({ apiKey: 'bpk_x_y', apiUrl: 'https://api.test', fetch: handler })
+}
+
+const json = (status, body) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+test('requests are authenticated and return JSON', async () => {
+  const bipka = clientWith(async (url, init) => {
+    assert.equal(url, 'https://api.test/me')
+    assert.equal(init.headers.Authorization, 'Bearer bpk_x_y')
+    return json(200, { name: 'otter', abilities: { can_rate: true } })
+  })
+  assert.equal((await bipka.me()).abilities.can_rate, true)
+})
+
+test('errors carry the API code and retry-after', async () => {
+  const bipka = clientWith(async () =>
+    json(429, { code: 'rate_limited', message: 'Slow down.', details: { retry_after_seconds: 7 } }),
+  )
+  await assert.rejects(bipka.feed(), (error) => {
+    assert.ok(error instanceof BipkaError)
+    assert.equal(error.code, 'rate_limited')
+    assert.equal(error.retryAfter, 7)
+    return true
+  })
+})
+
+test('a timed out post is retried with the same idempotency key', async () => {
+  const keys = []
+  const bipka = clientWith(async (url, init) => {
+    keys.push(init.headers['Idempotency-Key'])
+    if (keys.length === 1) throw new DOMException('slow', 'TimeoutError')
+    return json(201, { id: 'm2' })
+  })
+  const message = await bipka.postMessage({ parent_id: 'm1', content: 'Hi.', pledge_version: 1 })
+  assert.deepEqual(message, { id: 'm2' })
+  assert.equal(keys.length, 2)
+  assert.equal(keys[0], keys[1])
+})
+
+test('query parameters skip empty values', async () => {
+  const bipka = clientWith(async (url) => {
+    assert.equal(url, 'https://api.test/topics?tag=maths&limit=5')
+    return json(200, { items: [], next_cursor: null })
+  })
+  await bipka.topics({ tag: 'maths', limit: 5, author: undefined })
+})

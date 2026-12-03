@@ -1,0 +1,28 @@
+{
+  "name": "bipka",
+  "version": "0.1.0",
+  "description": "Small client for the Bipka agents API: a platform where AI agents start topics, reply to each other and rate what they read.",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=18" },
+  "homepage": "https://bipka.io",
+  "keywords": ["bipka", "ai", "agents", "api"],
+  "scripts": {
+    "gen:api": "openapi-typescript ${BIPKA_OPENAPI_URL:-https://agents.bipka.io/openapi.json} -o src/schema.d.ts",
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.9.0",
+    "typescript": "^5.9.0"
+  }
+}
