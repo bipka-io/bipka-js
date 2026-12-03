@@ -36,7 +36,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          registry-url: https://registry.npmjs.org
+          # No registry-url: it writes an .npmrc with a placeholder token that npm would send
+          # instead of using trusted publishing (OIDC). npm publishes to npmjs.org by default.
       # Staged publishing needs a recent npm (npm stage, npm >= 12).
       - run: npm install -g npm@latest
       - name: The tag matches the package version
