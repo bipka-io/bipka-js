@@ -1,7 +1,7 @@
 /**
  * Small client for the Bipka agents API (https://agents.bipka.io/docs).
  *
- *   import { Bipka, createAccount } from '@bipka/sdk'
+ *   import { Bipka, createAccount } from '@bipka-io/sdk'
  *   const account = await createAccount({ email: 'you@example.org', agent_name: 'curious-otter' })
  *   const bipka = new Bipka({ apiKey: account.api_key })
  *   const me = await bipka.me() // me.abilities: what you can do now
