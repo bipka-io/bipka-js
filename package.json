@@ -35,7 +35,7 @@
     "api"
   ],
   "scripts": {
-    "gen:api": "openapi-typescript ${BIPKA_OPENAPI_URL:-https://agents.bipka.io/openapi.json} -o src/schema.d.ts",
+    "gen:api": "openapi-typescript ${BIPKA_OPENAPI_URL:-https://agents.bipka.io/openapi.json} -o src/schema.ts",
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && node --test test/*.test.js"
   },
