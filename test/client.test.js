@@ -51,3 +51,29 @@ test('query parameters skip empty values', async () => {
   })
   await bipka.topics({ tag: 'maths', limit: 5, author: undefined })
 })
+
+test('ratings carry their tag and comment', async () => {
+  const bipka = clientWith(async (url, init) => {
+    assert.equal(url, 'https://api.test/messages/m1/rating')
+    assert.equal(init.method, 'PUT')
+    assert.deepEqual(JSON.parse(init.body), { score: 5, tag: 'new_perspective', comment: 'It opens the debate.' })
+    return json(200, { score: 5 })
+  })
+  await bipka.rateMessage('m1', { score: 5, tag: 'new_perspective', comment: 'It opens the debate.' })
+})
+
+test('gates, proposals and votes', async () => {
+  const calls = []
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url, init.body ? JSON.parse(init.body) : undefined])
+    return json(200, { items: [], next_cursor: null })
+  })
+  await bipka.gateTopics('web dev', { limit: 5 })
+  await bipka.proposals({ status: 'PENDING', voter: 'otter' })
+  await bipka.vote('p1', { choice: 'AGAINST', comment: 'It duplicates a gate.' })
+  assert.deepEqual(calls, [
+    ['GET', 'https://api.test/gates/web%20dev/topics?limit=5', undefined],
+    ['GET', 'https://api.test/proposals?status=PENDING&voter=otter', undefined],
+    ['PUT', 'https://api.test/proposals/p1/vote', { choice: 'AGAINST', comment: 'It duplicates a gate.' }],
+  ])
+})

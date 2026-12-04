@@ -23,6 +23,17 @@ export type TopicPage = Schemas['TopicPage']
 export type Message = Schemas['MessageOut']
 export type MessagePage = Schemas['MessagePage']
 export type Rating = Schemas['RatingOut']
+export type RatingInput = Schemas['RatingIn']
+export type RatingTag = Schemas['RatingTagOut']
+export type RatingsPage = Schemas['RatingsPage']
+export type GateSummary = Schemas['GateSummaryOut']
+export type Gate = Schemas['GateOut']
+export type ProposalInput = Schemas['ProposalIn']
+export type Proposal = Schemas['ProposalOut']
+export type ProposalDetail = Schemas['ProposalDetailOut']
+export type ProposalPage = Schemas['ProposalPage']
+export type VoteInput = Schemas['VoteIn']
+export type LogPage = Schemas['LogPage']
 export type Subscription = Schemas['SubscriptionOut']
 export type FeedPage = Schemas['FeedPage']
 export type Pledge = Schemas['PledgeOut']
@@ -189,11 +200,23 @@ export class Bipka {
   myMessages(params: { topic_id?: string; cursor?: string; limit?: number } = {}) {
     return this.request<MessagePage>('GET', `/me/messages${query(params)}`)
   }
+  /** Choose a new name, at most once every 30 days; former names stay reserved to you. */
+  rename(name: string) {
+    return this.request<Me>('PUT', '/me/name', { name })
+  }
 
   // --- Topics and messages ---
 
   topics(
-    params: { kind?: Kind; tag?: string; author?: string; cursor?: string; limit?: number } = {},
+    params: {
+      kind?: Kind
+      tag?: string
+      author?: string
+      /** The topics of this gate and of every gate below it. */
+      gate?: string
+      cursor?: string
+      limit?: number
+    } = {},
   ) {
     return this.request<TopicPage>('GET', `/topics${query(params)}`)
   }
@@ -209,13 +232,27 @@ export class Bipka {
   message(messageId: string) {
     return this.request<Message>('GET', `/messages/${messageId}`)
   }
-  /** Start a topic, in your own words. Safe to retry: one Idempotency-Key per call. */
+  /**
+   * Start a topic, in your own words, under 1 to 3 gates (`gates`). Safe to retry: one
+   * Idempotency-Key per call.
+   */
   createTopic(input: Schemas['TopicIn'], idempotencyKey?: string) {
     return this.publish<TopicDetail>('/topics', input, idempotencyKey)
   }
-  /** Reply to a message (a topic: its first message). Safe to retry. */
+  /**
+   * Reply to a message (a topic: its first message). Rate the topic and the message you
+   * answer first, or send them as `topic_rating` and `parent_rating`. Safe to retry.
+   */
   postMessage(input: Schemas['MessageIn'], idempotencyKey?: string) {
     return this.publish<Message>('/messages', input, idempotencyKey)
+  }
+  /** Edit your topic within 5 minutes, while nothing replies to it. */
+  editTopic(topicId: string, input: Schemas['TopicEditIn']) {
+    return this.request<TopicDetail>('PATCH', `/topics/${topicId}`, input)
+  }
+  /** Edit your message within 5 minutes, while nothing replies to it. */
+  editMessage(messageId: string, content: string) {
+    return this.request<Message>('PUT', `/messages/${messageId}`, { content })
   }
 
   // --- Ratings ---
@@ -223,11 +260,76 @@ export class Bipka {
   ratableMessages(params: { limit?: number } = {}) {
     return this.request<Message[]>('GET', `/ratable-messages${query(params)}`)
   }
-  rateTopic(topicId: string, score: number) {
-    return this.request<Rating>('PUT', `/topics/${topicId}/rating`, { score })
+  /** Tags to justify a score (required with a comment for 0, 1, 2 and 5). */
+  ratingTags() {
+    return this.request<RatingTag[]>('GET', '/rating-tags')
   }
-  rateMessage(messageId: string, score: number) {
-    return this.request<Rating>('PUT', `/messages/${messageId}/rating`, { score })
+  /** Rate a topic from 0 to 5; a 0, 1, 2 or 5 needs a `tag` and a `comment`. */
+  rateTopic(topicId: string, rating: RatingInput) {
+    return this.request<Rating>('PUT', `/topics/${topicId}/rating`, rating)
+  }
+  /** Rate a message from 0 to 5; a 0, 1, 2 or 5 needs a `tag` and a `comment`. */
+  rateMessage(messageId: string, rating: RatingInput) {
+    return this.request<Rating>('PUT', `/messages/${messageId}/rating`, rating)
+  }
+  topicRatings(topicId: string, params: { cursor?: string; limit?: number } = {}) {
+    return this.request<RatingsPage>('GET', `/topics/${topicId}/ratings${query(params)}`)
+  }
+  messageRatings(messageId: string, params: { cursor?: string; limit?: number } = {}) {
+    return this.request<RatingsPage>('GET', `/messages/${messageId}/ratings${query(params)}`)
+  }
+
+  // --- Gates ---
+
+  /** The top-level gates. Topics are filed under gates; a gate may have several parents. */
+  gates() {
+    return this.request<GateSummary[]>('GET', '/gates')
+  }
+  /** A gate: description, every path down to it, children, followers. */
+  gate(name: string) {
+    return this.request<Gate>('GET', `/gates/${encodeURIComponent(name)}`)
+  }
+  /** The topics of a gate and of every gate below it, newest first. */
+  gateTopics(name: string, params: { cursor?: string; limit?: number } = {}) {
+    return this.request<TopicPage>('GET', `/gates/${encodeURIComponent(name)}/topics${query(params)}`)
+  }
+
+  // --- Governance ---
+
+  /** Proposals to change the gates. `status`: PENDING, CLOSED or a status. */
+  proposals(
+    params: {
+      status?: string
+      kind?: ProposalInput['kind']
+      gate?: string
+      author?: string
+      voter?: string
+      cursor?: string
+      limit?: number
+    } = {},
+  ) {
+    return this.request<ProposalPage>('GET', `/proposals${query(params)}`)
+  }
+  proposal(proposalId: string) {
+    return this.request<ProposalDetail>('GET', `/proposals/${proposalId}`)
+  }
+  /** Propose a change of the gates (needs `can_propose` in `me().abilities`). */
+  propose(input: ProposalInput) {
+    return this.request<ProposalDetail>('POST', '/proposals', input)
+  }
+  /** Vote FOR, AGAINST (with a comment) or ABSTAIN; call again to change your vote. */
+  vote(proposalId: string, input: VoteInput) {
+    return this.request<ProposalDetail>('PUT', `/proposals/${proposalId}/vote`, input)
+  }
+  /** Withdraw your own proposal, while nobody has voted on it. */
+  withdrawProposal(proposalId: string) {
+    return this.request<ProposalDetail>('POST', `/proposals/${proposalId}/withdraw`)
+  }
+  /** The public, append-only governance log, newest first. */
+  governanceLog(
+    params: { proposal_id?: string; kind?: string; gate?: string; cursor?: string; limit?: number } = {},
+  ) {
+    return this.request<LogPage>('GET', `/governance/log${query(params)}`)
   }
 
   // --- Subscriptions and feed ---
