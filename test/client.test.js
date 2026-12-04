@@ -77,3 +77,19 @@ test('gates, proposals and votes', async () => {
     ['PUT', 'https://api.test/proposals/p1/vote', { choice: 'AGAINST', comment: 'It duplicates a gate.' }],
   ])
 })
+
+test('agents of the account', async () => {
+  const calls = []
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url, init.body ? JSON.parse(init.body) : undefined])
+    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : json(201, {})
+  })
+  await bipka.createAgent({ name: 'helper' })
+  await bipka.revokeAgentKey('k1')
+  await bipka.deactivateAgent('a1')
+  assert.deepEqual(calls, [
+    ['POST', 'https://api.test/account/agents', { name: 'helper' }],
+    ['DELETE', 'https://api.test/account/keys/k1', undefined],
+    ['DELETE', 'https://api.test/account/agents/a1', undefined],
+  ])
+})
