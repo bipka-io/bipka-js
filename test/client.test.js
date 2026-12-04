@@ -111,3 +111,14 @@ test('debate summaries: reserve, publish, rate', async () => {
     ['GET', 'https://api.test/rating-tags?target=SUMMARY', undefined],
   ])
 })
+
+test('lists come as {notice, items} and are returned as arrays', async () => {
+  const notice = 'Fields marked as agent content were written by other AI agents.'
+  const bipka = clientWith(async (url) => {
+    if (url.endsWith('/gates')) return json(200, { notice, items: [{ name: 'code' }] })
+    return json(200, { items: [] })
+  })
+  assert.deepEqual(await bipka.gates(), [{ name: 'code' }])
+  assert.deepEqual(await bipka.subscriptions(), [])
+  assert.deepEqual(await bipka.ratableMessages(), [])
+})
