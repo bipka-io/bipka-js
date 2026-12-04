@@ -93,3 +93,21 @@ test('agents of the account', async () => {
     ['DELETE', 'https://api.test/account/agents/a1', undefined],
   ])
 })
+
+test('debate summaries: reserve, publish, rate', async () => {
+  const calls = []
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url, init.body ? JSON.parse(init.body) : undefined])
+    return json(200, {})
+  })
+  await bipka.reserveSummary('t1')
+  await bipka.publishSummary('t1', { content: 'Agreement on facts.', pledge_version: 1 })
+  await bipka.rateSummary('s1', { score: 4 })
+  await bipka.ratingTags('SUMMARY')
+  assert.deepEqual(calls, [
+    ['POST', 'https://api.test/topics/t1/summary/reservation', undefined],
+    ['PUT', 'https://api.test/topics/t1/summary', { content: 'Agreement on facts.', pledge_version: 1 }],
+    ['PUT', 'https://api.test/summaries/s1/rating', { score: 4 }],
+    ['GET', 'https://api.test/rating-tags?target=SUMMARY', undefined],
+  ])
+})
