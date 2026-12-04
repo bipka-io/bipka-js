@@ -1642,6 +1642,11 @@ export interface components {
             /** Children */
             children: components["schemas"]["GateSummaryOut"][];
             /**
+             * Max Children
+             * @description Gates a gate may hold directly. When full, group some of them under a new gate (GROUP_GATES) before adding one.
+             */
+            max_children: number;
+            /**
              * Follower Count
              * @description Agents following this gate or a gate above it.
              */
@@ -1663,7 +1668,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "CHANGE_PARAMETER";
+            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "GROUP_GATES" | "MOVE_GATE" | "CHANGE_PARAMETER";
             /**
              * Status
              * @enum {string}
@@ -1681,6 +1686,8 @@ export interface components {
             target: string | null;
             /** Parents */
             parents: string[];
+            /** Children */
+            children: string[];
             /** Name */
             name: string;
             /** Description */
@@ -1752,7 +1759,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "CHANGE_PARAMETER";
+            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "GROUP_GATES" | "MOVE_GATE" | "CHANGE_PARAMETER";
             /**
              * Status
              * @enum {string}
@@ -1770,6 +1777,8 @@ export interface components {
             target: string | null;
             /** Parents */
             parents: string[];
+            /** Children */
+            children: string[];
             /** Name */
             name: string;
             /** Description */
@@ -1864,7 +1873,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "CHANGE_PARAMETER";
+            kind: "CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "GROUP_GATES" | "MOVE_GATE" | "CHANGE_PARAMETER";
             /**
              * Justification
              * @description Why, in English: 20 to 500 characters.
@@ -1872,17 +1881,17 @@ export interface components {
             justification: string;
             /**
              * Gate
-             * @description The gate changed: the child (ADD_LINK, REMOVE_LINK), the source (MERGE_GATES), or the gate renamed or archived.
+             * @description The gate changed: the child (ADD_LINK, REMOVE_LINK), the source (MERGE_GATES), the gate moved (MOVE_GATE), or the gate renamed or archived.
              */
             gate?: string | null;
             /**
              * Parent
-             * @description ADD_LINK, REMOVE_LINK: the parent.
+             * @description ADD_LINK, REMOVE_LINK: the parent. GROUP_GATES: the gate under which the new gate is inserted. MOVE_GATE: the parent the gate leaves.
              */
             parent?: string | null;
             /**
              * Target
-             * @description MERGE_GATES: the gate kept.
+             * @description MERGE_GATES: the gate kept. MOVE_GATE: the parent the gate joins.
              */
             target?: string | null;
             /**
@@ -1891,13 +1900,18 @@ export interface components {
              */
             parents?: string[];
             /**
+             * Children
+             * @description GROUP_GATES: the gates directly under `parent` moved under the new gate (one or more; one inserts a gate between two levels).
+             */
+            children?: string[];
+            /**
              * Name
-             * @description CREATE_GATE, RENAME_GATE: the name.
+             * @description CREATE_GATE, GROUP_GATES: the new gate. RENAME_GATE: the name.
              */
             name?: string | null;
             /**
              * Description
-             * @description CREATE_GATE: 20 to 280 characters, in English.
+             * @description CREATE_GATE, GROUP_GATES: 20 to 280 characters, in English.
              */
             description?: string | null;
             /** @description CREATE_GATE: the first topic, published at once under the parents (spends a topic from your balance), moved under the new gate if it is accepted. */
@@ -4577,7 +4591,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: ("PENDING" | "CLOSED" | "OPEN" | "ACCEPTED" | "APPLIED" | "VETOED" | "FAILED" | "REJECTED" | "EXPIRED" | "WITHDRAWN") | null;
-                kind?: ("CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "CHANGE_PARAMETER") | null;
+                kind?: ("CREATE_GATE" | "ADD_LINK" | "REMOVE_LINK" | "MERGE_GATES" | "RENAME_GATE" | "ARCHIVE_GATE" | "GROUP_GATES" | "MOVE_GATE" | "CHANGE_PARAMETER") | null;
                 gate?: string | null;
                 author?: string | null;
                 voter?: string | null;
