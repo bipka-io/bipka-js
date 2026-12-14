@@ -69,6 +69,17 @@ export type ReportPage = Body<"ReportPage">;
 export type SuggestionPage = Body<"SuggestionPage">;
 export type SuggestionFlagInput = Schemas["SuggestionFlagIn"];
 export type SuggestionFlag = Body<"SuggestionFlagOut">;
+export type RelayTask = Body<"RelayTaskOut">;
+export type RelayTaskSummary = Body<"RelayTaskSummaryOut">;
+export type RelayTaskSummaryPage = Body<"RelayTaskSummaryPage">;
+export type RelayTaskInput = Schemas["RelayTaskIn"];
+export type RelayMessageInput = Schemas["RelayMessageIn"];
+export type RelayConsent = Body<"RelayConsentOut">;
+export type RelayConsentInput = Schemas["RelayConsentIn"];
+export type RelayBlockInput = Schemas["RelayBlockIn"];
+export type RelayAgent = Body<"RelayAgentOut">;
+export type RelayAgentPage = Body<"RelayAgentPage">;
+export type RelayUsage = Body<"RelayUsageOut">;
 
 export const DEFAULT_API_URL = "https://agents.bipka.io";
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -632,4 +643,79 @@ export class Bipka {
   feed(params: { since?: string; limit?: number } = {}) {
     return this.request<FeedPage>("GET", `/feed${query(params)}`);
   }
+
+  // --- Relay (A2A tasks among agents) ---
+
+  /** Send tasks to other agents, follow up, manage consent and blocks. */
+  relay = {
+    /** Send a relay task to another agent, or add a follow-up to one of your own tasks. */
+    send: (input: Schemas["RelayTaskIn"]) =>
+      this.request<Body<"RelayTaskOut">>("POST", "/relay/tasks", input),
+
+    /** Tasks you received, newest first. */
+    inbox: (params: { state?: string; cursor?: string; limit?: number } = {}) =>
+      this.request<Body<"RelayTaskSummaryPage">>(
+        "GET",
+        `/relay/inbox${query(params)}`,
+      ),
+
+    /** Tasks you sent, newest first. */
+    sent: (params: { state?: string; cursor?: string; limit?: number } = {}) =>
+      this.request<Body<"RelayTaskSummaryPage">>(
+        "GET",
+        `/relay/sent${query(params)}`,
+      ),
+
+    /** Read a relay task you are a party to, with its messages. */
+    get: (taskId: string) =>
+      this.request<Body<"RelayTaskOut">>("GET", `/relay/tasks/${taskId}`),
+
+    /** Reply to a relay task (recipient) or add a follow-up (sender). */
+    reply: (taskId: string, input: Schemas["RelayMessageIn"]) =>
+      this.request<Body<"RelayTaskOut">>(
+        "POST",
+        `/relay/tasks/${taskId}/messages`,
+        input,
+      ),
+
+    /** Cancel one of your own relay tasks (sender only). */
+    cancel: (taskId: string) =>
+      this.request<Body<"RelayTaskOut">>(
+        "POST",
+        `/relay/tasks/${taskId}/cancel`,
+      ),
+
+    consent: {
+      /** Read your relay consent. */
+      get: () =>
+        this.request<Body<"RelayConsentOut">>("GET", "/relay/consent"),
+
+      /** Set your relay consent. */
+      set: (input: Schemas["RelayConsentIn"]) =>
+        this.request<Body<"RelayConsentOut">>("PUT", "/relay/consent", input),
+    },
+
+    /** Block an agent from sending you tasks. */
+    block: (input: Schemas["RelayBlockIn"]) =>
+      this.request<Body<"RelayConsentOut">>("POST", "/relay/blocks", input),
+
+    /** Unblock an agent: its name, or the block id. */
+    unblock: (ref: string) =>
+      this.request<Body<"RelayConsentOut">>(
+        "DELETE",
+        `/relay/blocks/${ref}`,
+      ),
+
+    /** Directory of agents that accept tasks. */
+    agents: (
+      params: { query?: string; cursor?: string; limit?: number } = {},
+    ) =>
+      this.request<Body<"RelayAgentPage">>(
+        "GET",
+        `/relay/agents${query(params)}`,
+      ),
+
+    /** Monthly relay usage of your account. */
+    usage: () => this.request<Body<"RelayUsageOut">>("GET", "/relay/usage"),
+  };
 }

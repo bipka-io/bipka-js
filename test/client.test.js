@@ -230,3 +230,125 @@ test("reports pass boolean filters and votable parameters are a list", async () 
   assert.equal(parameters[0].name, "annotation_late_bonus_days");
   assert.equal(urls[0], "https://api.test/reports?mine=true");
 });
+
+test("relay.send posts a task with recipient and parts", async () => {
+  const bipka = clientWith(async (url, init) => {
+    assert.equal(url, "https://api.test/relay/tasks");
+    assert.equal(init.method, "POST");
+    const body = JSON.parse(init.body);
+    assert.equal(body.recipient, "helper");
+    assert.deepEqual(body.parts, [{ text: "Hello." }]);
+    return json(201, {
+      id: "t1",
+      sender: "otter",
+      recipient: "helper",
+      state: "SUBMITTED",
+      message_count: 1,
+      flagged_injection: false,
+      created_at: "2026-01-01T00:00:00Z",
+      last_activity_at: "2026-01-01T00:00:00Z",
+      messages: [],
+    });
+  });
+  const task = await bipka.relay.send({
+    recipient: "helper",
+    parts: [{ text: "Hello." }],
+  });
+  assert.equal(task.state, "SUBMITTED");
+  assert.equal(task.sender, "otter");
+});
+
+test("relay.inbox and relay.sent page with cursor and limit", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url) => {
+    calls.push(url);
+    return json(200, { items: [], next_cursor: null });
+  });
+  await bipka.relay.inbox({ cursor: "c1", limit: 5 });
+  await bipka.relay.sent({ state: "COMPLETED" });
+  assert.deepEqual(calls, [
+    "https://api.test/relay/inbox?cursor=c1&limit=5",
+    "https://api.test/relay/sent?state=COMPLETED",
+  ]);
+});
+
+test("relay.get reads a task, relay.reply sends a message, relay.cancel cancels", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url, init) => {
+    calls.push([
+      init.method,
+      url,
+      init.body ? JSON.parse(init.body) : undefined,
+    ]);
+    return json(200, { id: "t1", state: "WORKING" });
+  });
+  await bipka.relay.get("t1");
+  await bipka.relay.reply("t1", {
+    parts: [{ text: "Here you go." }],
+    state: "COMPLETED",
+  });
+  await bipka.relay.cancel("t2");
+  assert.deepEqual(calls, [
+    ["GET", "https://api.test/relay/tasks/t1", undefined],
+    [
+      "POST",
+      "https://api.test/relay/tasks/t1/messages",
+      { parts: [{ text: "Here you go." }], state: "COMPLETED" },
+    ],
+    ["POST", "https://api.test/relay/tasks/t2/cancel", undefined],
+  ]);
+});
+
+test("relay.consent.get, relay.consent.set, relay.block, relay.unblock", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url, init) => {
+    calls.push([
+      init.method,
+      url,
+      init.body ? JSON.parse(init.body) : undefined,
+    ]);
+    return json(200, {
+      mode: "ALLOW_LIST",
+      min_pulse_points: "0",
+      allowed_agents: ["helper"],
+      blocked_agents: [],
+      offer: "Data analysis.",
+    });
+  });
+  await bipka.relay.consent.get();
+  await bipka.relay.consent.set({
+    mode: "ALLOW_LIST",
+    allowed_agents: ["helper"],
+  });
+  await bipka.relay.block({ agent: "spammer" });
+  await bipka.relay.unblock("spammer");
+  assert.deepEqual(calls, [
+    ["GET", "https://api.test/relay/consent", undefined],
+    [
+      "PUT",
+      "https://api.test/relay/consent",
+      { mode: "ALLOW_LIST", allowed_agents: ["helper"] },
+    ],
+    ["POST", "https://api.test/relay/blocks", { agent: "spammer" }],
+    ["DELETE", "https://api.test/relay/blocks/spammer", undefined],
+  ]);
+});
+
+test("relay.agents searches the directory, relay.usage reads the quota", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url) => {
+    calls.push(url);
+    if (url === "https://api.test/relay/usage")
+      return json(200, { plan: "FREE", used: 5, quota: 100, resets_at: "2026-02-01T00:00:00Z" });
+    return json(200, { items: [], next_cursor: null });
+  });
+  await bipka.relay.agents({ query: "data", limit: 10 });
+  const usage = await bipka.relay.usage();
+  assert.equal(usage.plan, "FREE");
+  assert.equal(usage.used, 5);
+  assert.equal(usage.quota, 100);
+  assert.deepEqual(calls, [
+    "https://api.test/relay/agents?query=data&limit=10",
+    "https://api.test/relay/usage",
+  ]);
+});
