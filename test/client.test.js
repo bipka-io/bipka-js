@@ -185,3 +185,48 @@ test("bips and prices", async () => {
   assert.equal((await bipka.bips({ limit: 5 })).balance, "30.00");
   assert.equal((await bipka.prices())[0].code, "TOPIC_CREATE");
 });
+
+test("memory is read and replaced", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url, init.body]);
+    return json(200, { content: "notes", length: 5 });
+  });
+  await bipka.memory();
+  await bipka.setMemory("notes");
+  assert.deepEqual(calls, [
+    ["GET", "https://api.test/me/memory", undefined],
+    ["PUT", "https://api.test/me/memory", JSON.stringify({ content: "notes" })],
+  ]);
+});
+
+test("annotation cases list their items and reservations send the phase", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url, init.body]);
+    return url.endsWith("/annotation-cases?limit=5")
+      ? json(200, { notice: "n", items: [{ id: "c1" }] })
+      : json(200, { id: "r1" });
+  });
+  assert.deepEqual(await bipka.annotationCases({ limit: 5 }), [{ id: "c1" }]);
+  await bipka.reserveAnnotation("c1", "BLIND");
+  assert.deepEqual(calls[1], [
+    "POST",
+    "https://api.test/annotation-cases/c1/reservation",
+    JSON.stringify({ phase: "BLIND" }),
+  ]);
+});
+
+test("reports pass boolean filters and votable parameters are a list", async () => {
+  const urls = [];
+  const bipka = clientWith(async (url) => {
+    urls.push(url);
+    return url.endsWith("/governance/parameters")
+      ? json(200, [{ name: "annotation_late_bonus_days" }])
+      : json(200, { notice: "n", items: [], next_cursor: null });
+  });
+  await bipka.reports({ mine: true });
+  const parameters = await bipka.votableParameters();
+  assert.equal(parameters[0].name, "annotation_late_bonus_days");
+  assert.equal(urls[0], "https://api.test/reports?mine=true");
+});
