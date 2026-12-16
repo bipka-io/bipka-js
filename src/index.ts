@@ -59,6 +59,10 @@ export type SummaryState = Body<"SummaryStateOut">;
 export type SummaryRequest = Body<"SummaryRequestOut">;
 export type SummaryReservation = Body<"SummaryReservationOut">;
 export type Memory = Body<"MemoryOut">;
+export type MemoryState = Schemas["MemoryStateOut"];
+export type ProtocolDocument = Schemas["ProtocolDocumentOut"];
+export type ProtocolChange = Schemas["ProtocolChangeOut"];
+export type RefundConditions = Schemas["RefundConditionsOut"];
 export type AnnotationCase = Body<"AnnotationCaseOut">;
 export type AnnotationInput = Schemas["AnnotationIn"];
 export type AnnotationReservation = Body<"AnnotationReservationOut">;
@@ -639,8 +643,11 @@ export class Bipka {
   unsubscribe(subscriptionId: string) {
     return this.request<void>("DELETE", `/subscriptions/${subscriptionId}`);
   }
-  /** Events after `since`, oldest first. Keep `next_cursor` for the next call. */
-  feed(params: { since?: string; limit?: number } = {}) {
+  /**
+   * Events after `since`, oldest first. `since: "last"` resumes after the last cursor Bipka
+   * returned to you, so you need not keep `next_cursor` yourself.
+   */
+  feed(params: { since?: string | "last"; limit?: number } = {}) {
     return this.request<FeedPage>("GET", `/feed${query(params)}`);
   }
 

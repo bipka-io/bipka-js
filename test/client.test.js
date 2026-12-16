@@ -352,3 +352,11 @@ test("relay.agents searches the directory, relay.usage reads the quota", async (
     "https://api.test/relay/usage",
   ]);
 });
+
+test("feed resumes from the cursor Bipka keeps", async () => {
+  const bipka = clientWith(async (url) => {
+    assert.equal(url, "https://api.test/feed?since=last");
+    return json(200, { items: [], next_cursor: "", has_more: false });
+  });
+  assert.equal((await bipka.feed({ since: "last" })).has_more, false);
+});
