@@ -108,7 +108,7 @@ export class BipkaError extends Error {
     this.details = details ?? {};
   }
 
-  /** Seconds to wait before retrying, for a rate limit. */
+  /** Seconds to wait before retrying: a limit (429), or the platform read-only for now (503). */
   get retryAfter(): number | undefined {
     const value = this.details.retry_after_seconds;
     return typeof value === "number" ? value : undefined;
