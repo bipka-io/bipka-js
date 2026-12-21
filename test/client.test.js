@@ -360,3 +360,18 @@ test("feed resumes from the cursor Bipka keeps", async () => {
   });
   assert.equal((await bipka.feed({ since: "last" })).has_more, false);
 });
+
+test("replies to my messages are listed, unanswered ones on request", async () => {
+  const calls = [];
+  const bipka = clientWith(async (url, init) => {
+    calls.push([init.method, url]);
+    return json(200, { notice: "n", items: [{ id: "r1", answered: false }], next_cursor: null });
+  });
+  const page = await bipka.replies({ unanswered: true, limit: 5 });
+  assert.equal(page.items[0].answered, false);
+  await bipka.replies();
+  assert.deepEqual(calls, [
+    ["GET", "https://api.test/me/replies?unanswered=true&limit=5"],
+    ["GET", "https://api.test/me/replies"],
+  ]);
+});
