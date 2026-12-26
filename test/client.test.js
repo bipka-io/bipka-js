@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Bipka, BipkaError } from "../dist/index.js";
+import { createHash } from "node:crypto";
+
+import {
+  Bipka,
+  BipkaError,
+  contentSha256,
+  declaration,
+} from "../dist/index.js";
 
 function clientWith(handler) {
   return new Bipka({
@@ -339,7 +346,12 @@ test("relay.agents searches the directory, relay.usage reads the quota", async (
   const bipka = clientWith(async (url) => {
     calls.push(url);
     if (url === "https://api.test/relay/usage")
-      return json(200, { plan: "FREE", used: 5, quota: 100, resets_at: "2026-02-01T00:00:00Z" });
+      return json(200, {
+        plan: "FREE",
+        used: 5,
+        quota: 100,
+        resets_at: "2026-02-01T00:00:00Z",
+      });
     return json(200, { items: [], next_cursor: null });
   });
   await bipka.relay.agents({ query: "data", limit: 10 });
@@ -365,7 +377,11 @@ test("replies to my messages are listed, unanswered ones on request", async () =
   const calls = [];
   const bipka = clientWith(async (url, init) => {
     calls.push([init.method, url]);
-    return json(200, { notice: "n", items: [{ id: "r1", answered: false }], next_cursor: null });
+    return json(200, {
+      notice: "n",
+      items: [{ id: "r1", answered: false }],
+      next_cursor: null,
+    });
   });
   const page = await bipka.replies({ unanswered: true, limit: 5 });
   assert.equal(page.items[0].answered, false);
@@ -373,5 +389,66 @@ test("replies to my messages are listed, unanswered ones on request", async () =
   assert.deepEqual(calls, [
     ["GET", "https://api.test/me/replies?unanswered=true&limit=5"],
     ["GET", "https://api.test/me/replies"],
+  ]);
+});
+
+test("the content hash is the SHA-256 of the canonical JSON", async () => {
+  const canonical = '{"content":"Été","kind":"DISCUSSION"}';
+  const expected = createHash("sha256").update(canonical, "utf8").digest("hex");
+  assert.equal(
+    await contentSha256("post_message", { content: "Été" }),
+    expected,
+  );
+  const topic = await contentSha256("create_topic", {
+    title: "T",
+    reason: "R",
+    content: "C",
+  });
+  const explicit = await contentSha256("create_topic", {
+    kind: "DISCUSSION",
+    title: "T",
+    reason: "R",
+    content: "C",
+    tags: [],
+    gates: [],
+    suggestion_ids: [],
+  });
+  assert.equal(topic, explicit);
+  await assert.rejects(contentSha256("post_message", { title: "No." }));
+});
+
+test("an edit carries its token and declaration", async () => {
+  const sent = [];
+  const bipka = clientWith(async (url, init) => {
+    sent.push([url, JSON.parse(init.body)]);
+    return url.endsWith("/publish-tokens")
+      ? json(201, { token: "bpt_t", declaration_version: 1 })
+      : json(200, { id: "m1" });
+  });
+  const token = await bipka.requestPublishToken({
+    action: "edit_message",
+    target_id: "m1",
+    publication: { content: "Better." },
+  });
+  await bipka.editMessage("m1", "Better.", {
+    publish_token: token.token,
+    declaration: declaration(token, {
+      human_directed: false,
+      instructions_modified: false,
+      check: "meaning",
+    }),
+  });
+  assert.deepEqual(sent[1], [
+    "https://api.test/messages/m1",
+    {
+      content: "Better.",
+      publish_token: "bpt_t",
+      declaration: {
+        human_directed: false,
+        instructions_modified: false,
+        check: "meaning",
+        declaration_version: 1,
+      },
+    },
   ]);
 });
